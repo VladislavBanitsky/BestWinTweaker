@@ -16,23 +16,66 @@ import platform
 from BlurWindow.blurWindow import GlobalBlur
 
 
+import ctypes
+from ctypes import wintypes
+
+
+class RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", wintypes.LONG),
+        ("top", wintypes.LONG),
+        ("right", wintypes.LONG),
+        ("bottom", wintypes.LONG),
+    ]
+
+
+def get_work_area(window):
+    """Возвращает (x, y, width, height) рабочей области в логических пикселях CTk.
+    Учитывает панель задач и DPI."""
+    try:
+        rect = RECT()
+        SPI_GETWORKAREA = 0x0030
+        ctypes.windll.user32.SystemParametersInfoW(
+            SPI_GETWORKAREA, 0, ctypes.byref(rect), 0
+        )
+        scale = get_dpi_scale(window)
+        left = rect.left / scale
+        top = rect.top / scale
+        right = rect.right / scale
+        bottom = rect.bottom / scale
+        return int(left), int(top), int(right - left), int(bottom - top)
+    except Exception:
+        # fallback — весь экран
+        scale = get_dpi_scale(window)
+        return (
+            0,
+            0,
+            int(window.winfo_screenwidth() / scale),
+            int(window.winfo_screenheight() / scale),
+        )
+
 def blur_window(window):
     if get_windows_version() != "7":  # в Windows 7 слишком сильная прозрачность, поэтому не включаем
         from ctypes import windll
         hWnd = windll.user32.FindWindowW(None, window.title())
         GlobalBlur(hWnd, Acrylic=True)
 
-# Функция для центрирования окон
+def get_dpi_scale(window):
+    """DPI-фактор Windows (1.0, 1.25, 1.5, 1.75, 2.0)."""
+    try:
+        return window.winfo_fpixels('1i') / 96.0
+    except Exception:
+        return 1.0
+
 def center_window(window, width, height):
-    # Получаем размеры экрана
-    screen_width = window.winfo_screenwidth()
-    screen_height = window.winfo_screenheight()
-    
-    # Вычисляем координаты для центрирования окна
-    x = (screen_width // 2) - (width // 2)
-    y = (screen_height // 2) - (height // 2)
-    
-    # Устанавливаем положение окна
+    """Центрирует окно в рабочей области (с учётом панели задач).
+    width/height — в логических пикселях CTk."""
+    window.update_idletasks()
+    work_x, work_y, work_w, work_h = get_work_area(window)
+
+    x = work_x + max(0, (work_w - width) // 2)
+    y = work_y + max(0, (work_h - height) // 2)
+
     window.geometry(f'{width}x{height}+{x}+{y}')
 
 def tk_get_scaling(window):

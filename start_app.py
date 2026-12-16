@@ -1,4 +1,14 @@
 # start_app.py
+
+import ctypes
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)  # Per-Monitor v2
+except Exception:
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
 import multiprocessing
 import threading
 import time
